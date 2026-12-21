@@ -22,23 +22,23 @@ const RSS_FEEDS = {
   pk: {
     general: [
       { url: "https://www.geo.tv/rss/1/1", source: "Geo News" },
-      { url: "https://tribune.com.pk/feed/latest", source: "Express Tribune" },
       { url: "https://www.dawn.com/feeds/home", source: "Dawn" },
+      { url: "https://tribune.com.pk/feed/latest", source: "Express Tribune" },
     ],
     business: [
-      { url: "https://tribune.com.pk/feed/business", source: "Express Tribune" },
-      { url: "https://www.dawn.com/feeds/business", source: "Dawn Business" },
       { url: "https://www.geo.tv/rss/1/3", source: "Geo Business" },
+      { url: "https://www.dawn.com/feeds/business", source: "Dawn Business" },
+      { url: "https://tribune.com.pk/feed/business", source: "Express Tribune" },
     ],
     sports: [
-      { url: "https://tribune.com.pk/feed/sports", source: "Express Tribune" },
       { url: "https://www.geo.tv/rss/1/4", source: "Geo Sports" },
       { url: "https://www.dawn.com/feeds/sport", source: "Dawn Sport" },
+      { url: "https://tribune.com.pk/feed/sports", source: "Express Tribune" },
     ],
     technology: [
-      { url: "https://tribune.com.pk/feed/tech", source: "Express Tribune Tech" },
       { url: "https://www.dawn.com/feeds/tech", source: "Dawn Tech" },
       { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" },
+      { url: "https://tribune.com.pk/feed/tech", source: "Express Tribune Tech" },
     ],
     crypto: [
       { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
@@ -50,8 +50,9 @@ const RSS_FEEDS = {
       { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
     ],
     entertainment: [
-      { url: "https://tribune.com.pk/feed/life-style", source: "Express Tribune" },
+      { url: "https://www.geo.tv/rss/1/5", source: "Geo Entertainment" },
       { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+      { url: "https://tribune.com.pk/feed/life-style", source: "Express Tribune" },
     ],
   },
   default: {
@@ -156,6 +157,8 @@ function parseRssItems(xml = "", defaultSource = "News") {
     });
   }
 
+  // Always return newest articles first
+  items.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
   return items;
 }
 
@@ -256,7 +259,7 @@ module.exports = async (req, res) => {
   const safeCountry = String(country || "us").toLowerCase();
   const safeCategory = String(category || "general").toLowerCase();
 
-  const cacheKey = `v3|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
+  const cacheKey = `v4|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
   const cached = MEMORY_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
