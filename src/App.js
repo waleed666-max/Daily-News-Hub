@@ -1,11 +1,19 @@
 import "./App.css";
 import React, { useCallback, useEffect, useState } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import LoadingBar from "react-top-loading-bar";
 import Navbar from "./components/Navbar";
 import News from "./components/News";
 import SavedNews from "./components/SavedNews";
 import { loadSavedArticles, persistSavedArticles } from "./utils/newsUtils";
+
+const ScrollToTop = () => {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname, search]);
+  return null;
+};
 
 const App = () => {
   const [progress, setProgress] = useState(0);
@@ -75,6 +83,7 @@ const App = () => {
 
   return (
     <Router>
+      <ScrollToTop />
       <Navbar
         theme={theme}
         onToggleTheme={handleToggleTheme}

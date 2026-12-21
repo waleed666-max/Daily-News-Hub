@@ -222,7 +222,18 @@ const News = ({
           dataLength={articles.length}
           next={fetchMoreData}
           hasMore={articles.length < totalResults}
-          loader={<SkeletonGrid count={4} includeHero={false} />}
+          loader={
+            <div className="d-flex justify-content-center align-items-center gap-2 py-4">
+              <div
+                className="spinner-border spinner-border-sm text-primary"
+                role="status"
+                aria-hidden="true"
+              />
+              <span style={{ color: "var(--text-muted)", fontSize: "0.9rem", fontWeight: 500 }}>
+                Loading more stories...
+              </span>
+            </div>
+          }
         >
           <div className="container">
             {heroArticle && (
