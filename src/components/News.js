@@ -59,6 +59,9 @@ const News = ({
     [category, country, isSearch, pageSize, searchQuery]
   );
 
+  const cacheKey = `dnh_feed_v1_${category}_${country}_${searchQuery}`;
+  const CACHE_TTL = 15 * 60 * 1000;
+
   const fetchInitialNews = useCallback(
     async (signal) => {
       if (isSearch && !searchQuery) {
@@ -67,6 +70,25 @@ const News = ({
         setLoading(false);
         setError("");
         return;
+      }
+
+      // Serve from sessionStorage if fresh (0 API calls)
+      try {
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && Date.now() - cached.ts < CACHE_TTL && Array.isArray(cached.articles)) {
+            setArticles(cached.articles);
+            setTotalResults(cached.totalResults || cached.articles.length);
+            setPage(1);
+            setError("");
+            setLoading(false);
+            setProgress(100);
+            return;
+          }
+        }
+      } catch {
+        // Ignore sessionStorage errors
       }
 
       setProgress(15);
@@ -93,8 +115,18 @@ const News = ({
         }
 
         const cleanArticles = deduplicateArticles(parsed.articles || []);
+        const total = parsed.totalResults || cleanArticles.length;
         setArticles(cleanArticles);
-        setTotalResults(parsed.totalResults || cleanArticles.length);
+        setTotalResults(total);
+
+        try {
+          sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({ ts: Date.now(), articles: cleanArticles, totalResults: total })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
       } catch (err) {
         if (err.name === "AbortError") return;
         setError(err.message || "Something went wrong while fetching news.");
@@ -105,7 +137,7 @@ const News = ({
         setProgress(100);
       }
     },
-    [buildApiUrl, isSearch, searchQuery, setProgress]
+    [CACHE_TTL, buildApiUrl, cacheKey, isSearch, searchQuery, setProgress]
   );
 
   useEffect(() => {
