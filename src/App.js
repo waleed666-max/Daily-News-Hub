@@ -27,6 +27,7 @@ const App = () => {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.bsTheme = theme;
     try {
       localStorage.setItem("dnh_theme", theme);
     } catch {
