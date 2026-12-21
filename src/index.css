@@ -262,13 +262,50 @@ h1, h2, h3, h4, h5, h6, .brand-font {
   }
 }
 
-@media (max-width: 575px) {
-  .search-input {
-    width: 125px;
+@media (max-width: 640px) {
+  .navbar-inner {
+    gap: 0.45rem;
   }
 
+  .nav-actions {
+    display: contents;
+  }
+
+  .brand-logo {
+    order: 1;
+    margin-right: auto;
+  }
+
+  .country-select {
+    order: 2;
+  }
+
+  .nav-actions .icon-btn[title="Saved articles"] {
+    order: 3;
+  }
+
+  .theme-toggle-btn {
+    order: 4;
+  }
+
+  .search-box {
+    order: 5;
+    width: 100%;
+  }
+
+  .search-input,
   .search-input:focus {
-    width: 150px;
+    width: 100%;
+  }
+
+  .category-strip {
+    order: 6;
+    width: 100%;
+    padding-top: 0.35rem;
+  }
+
+  .main-shell {
+    padding-top: 156px;
   }
 }
 

@@ -1,16 +1,24 @@
 import React, { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { CATEGORIES, COUNTRIES } from "../utils/newsUtils";
 
 const Navbar = ({ theme, onToggleTheme, country, onCountryChange, savedCount }) => {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) return;
     navigate(`/search?q=${encodeURIComponent(trimmed)}`);
+  };
+
+  const handleRegionSelect = (e) => {
+    onCountryChange(e.target.value);
+    if (location.pathname === "/search" || location.pathname === "/saved") {
+      navigate("/");
+    }
   };
 
   return (
@@ -41,7 +49,7 @@ const Navbar = ({ theme, onToggleTheme, country, onCountryChange, savedCount }) 
             <input
               type="search"
               className="search-input"
-              placeholder="Search news..."
+              placeholder="Search e.g. AI, Cricket..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search news"
@@ -57,7 +65,7 @@ const Navbar = ({ theme, onToggleTheme, country, onCountryChange, savedCount }) 
           <select
             className="country-select"
             value={country}
-            onChange={(e) => onCountryChange(e.target.value)}
+            onChange={handleRegionSelect}
             aria-label="Select country"
             title="Region"
           >

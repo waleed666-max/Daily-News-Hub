@@ -11,6 +11,7 @@ export const CATEGORIES = [
 
 export const COUNTRIES = [
   { code: "us", label: "US" },
+  { code: "pk", label: "PK" },
   { code: "gb", label: "UK" },
   { code: "in", label: "IN" },
   { code: "ca", label: "CA" },
