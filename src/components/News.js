@@ -59,7 +59,7 @@ const News = ({
     [category, country, isSearch, pageSize, searchQuery]
   );
 
-  const cacheKey = `dnh_feed_v1_${category}_${country}_${searchQuery}`;
+  const cacheKey = `dnh_feed_v2_${category}_${country}_${searchQuery}`;
   const CACHE_TTL = 15 * 60 * 1000;
 
   const fetchInitialNews = useCallback(

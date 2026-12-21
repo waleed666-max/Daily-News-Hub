@@ -209,6 +209,45 @@ function resolveRssCandidates(category, country, q) {
   return list;
 }
 
+async function fetchOgImage(url) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+
+    // Read only first ~30KB where <head> meta tags live
+    const html = (await res.text()).slice(0, 35000);
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+      html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image["']/i);
+    return m && m[1] ? decodeHtmlEntities(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function enrichMissingImages(articles = []) {
+  await Promise.allSettled(
+    articles.map(async (item) => {
+      if (!item.urlToImage && item.url && !item.url.includes("news.google.com")) {
+        const og = await fetchOgImage(item.url);
+        if (og) item.urlToImage = og;
+      }
+    })
+  );
+  return articles;
+}
+
 async function fetchRssFallback({ category, country, q, page, pageSize }) {
   const candidates = resolveRssCandidates(category, country, q);
 
@@ -229,6 +268,7 @@ async function fetchRssFallback({ category, country, q, page, pageSize }) {
 
       const start = (page - 1) * pageSize;
       const sliced = allItems.slice(start, start + pageSize);
+      await enrichMissingImages(sliced);
 
       return {
         status: "ok",
@@ -259,7 +299,7 @@ module.exports = async (req, res) => {
   const safeCountry = String(country || "us").toLowerCase();
   const safeCategory = String(category || "general").toLowerCase();
 
-  const cacheKey = `v4|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
+  const cacheKey = `v5|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
   const cached = MEMORY_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
