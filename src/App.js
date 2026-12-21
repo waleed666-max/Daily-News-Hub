@@ -1,79 +1,113 @@
-import './App.css';
-import React, { useState } from 'react';
-import Navbar from './components/Navbar';
-import News from './components/News';
+import "./App.css";
+import React, { useCallback, useEffect, useState } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import LoadingBar from "react-top-loading-bar";
+import Navbar from "./components/Navbar";
+import News from "./components/News";
+import SavedNews from "./components/SavedNews";
+import { loadSavedArticles, persistSavedArticles } from "./utils/newsUtils";
 
-import { BrowserRouter as Router, Routes, Route} from "react-router-dom";
+const App = () => {
+  const [progress, setProgress] = useState(0);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("dnh_theme") || "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  const [country, setCountry] = useState(() => {
+    try {
+      return localStorage.getItem("dnh_country") || "us";
+    } catch {
+      return "us";
+    }
+  });
+  const [savedArticles, setSavedArticles] = useState(() => loadSavedArticles());
 
-import LoadingBar  from 'react-top-loading-bar';
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("dnh_theme", theme);
+    } catch {
+      // Ignore storage error
+    }
+  }, [theme]);
 
-const  App =()=>{
-  const apikey=process.env.REACT_APP_NEWS_API_KEY
-  
+  const handleCountryChange = (nextCountry) => {
+    setCountry(nextCountry);
+    try {
+      localStorage.setItem("dnh_country", nextCountry);
+    } catch {
+      // Ignore storage error
+    }
+  };
 
-const [progress, setProgress] = useState(0)
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
- 
- 
-    return (
-      <Router>
-        <Navbar />
-        <LoadingBar
-        height={3}
-        color='#f11946'
-          progress={progress}
-          
-          />
+  const isArticleSaved = useCallback(
+    (url) => savedArticles.some((item) => item.url === url),
+    [savedArticles]
+  );
 
-        <Routes>
-          <Route
-            path="/"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="general" />}
-          />
+  const handleToggleSave = useCallback((article) => {
+    if (!article || !article.url) return;
+    setSavedArticles((prev) => {
+      const exists = prev.some((item) => item.url === article.url);
+      const next = exists
+        ? prev.filter((item) => item.url !== article.url)
+        : [article, ...prev];
+      persistSavedArticles(next);
+      return next;
+    });
+  }, []);
 
-          <Route
-            path="/business"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="business" />}
-          />
+  const sharedNewsProps = {
+    setProgress,
+    pageSize: 12,
+    country,
+    onToggleSave: handleToggleSave,
+    isArticleSaved,
+  };
 
-          <Route
-            path="/entertainment"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="entertainment" />}
-          />
+  return (
+    <Router>
+      <Navbar
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        country={country}
+        onCountryChange={handleCountryChange}
+        savedCount={savedArticles.length}
+      />
+      <LoadingBar height={3} color="#3b82f6" progress={progress} />
 
-          <Route
-            path="/general"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="general" />}
-          />
-
-          <Route
-            path="/health"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="health" />}
-          />
-
-          <Route
-            path="/science"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="science" />}
-          />
-
-          <Route
-            path="/sports"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="sports" />}
-          />
-
-          <Route
-            path="/technology"
-            element={<News setProgress={setProgress} apikey={apikey} pageSize={5} country="us" category="technology" />}
-          />
-        </Routes>
-
-         
-
-        
-
-      </Router>
-    );
-  
-}
+      <Routes>
+        <Route path="/" element={<News key="general" {...sharedNewsProps} category="general" />} />
+        <Route path="/general" element={<News key="general" {...sharedNewsProps} category="general" />} />
+        <Route path="/business" element={<News key="business" {...sharedNewsProps} category="business" />} />
+        <Route path="/entertainment" element={<News key="entertainment" {...sharedNewsProps} category="entertainment" />} />
+        <Route path="/health" element={<News key="health" {...sharedNewsProps} category="health" />} />
+        <Route path="/science" element={<News key="science" {...sharedNewsProps} category="science" />} />
+        <Route path="/sports" element={<News key="sports" {...sharedNewsProps} category="sports" />} />
+        <Route path="/technology" element={<News key="technology" {...sharedNewsProps} category="technology" />} />
+        <Route path="/crypto" element={<News key="crypto" {...sharedNewsProps} category="crypto" />} />
+        <Route path="/search" element={<News key="search" {...sharedNewsProps} isSearch />} />
+        <Route
+          path="/saved"
+          element={
+            <SavedNews
+              savedArticles={savedArticles}
+              onToggleSave={handleToggleSave}
+              isArticleSaved={isArticleSaved}
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  );
+};
 
 export default App;
