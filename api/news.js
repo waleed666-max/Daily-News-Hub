@@ -18,36 +18,59 @@ const CATEGORY_TERMS = {
   entertainment: "entertainment OR movies OR music",
 };
 
-// Image-rich official RSS feeds for fallback when NewsAPI is rate-limited
 const RSS_FEEDS = {
   pk: {
-    general: { url: "https://www.dawn.com/feeds/home", source: "Dawn" },
-    business: { url: "https://www.dawn.com/feeds/business", source: "Dawn Business" },
-    sports: { url: "https://www.dawn.com/feeds/sport", source: "Dawn Sport" },
-    technology: { url: "https://www.dawn.com/feeds/tech", source: "Dawn Tech" },
-    crypto: { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
-    science: { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" },
-    health: { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
-    entertainment: { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+    general: [
+      { url: "https://www.geo.tv/rss/1/1", source: "Geo News" },
+      { url: "https://tribune.com.pk/feed/latest", source: "Express Tribune" },
+      { url: "https://www.dawn.com/feeds/home", source: "Dawn" },
+    ],
+    business: [
+      { url: "https://tribune.com.pk/feed/business", source: "Express Tribune" },
+      { url: "https://www.dawn.com/feeds/business", source: "Dawn Business" },
+      { url: "https://www.geo.tv/rss/1/3", source: "Geo Business" },
+    ],
+    sports: [
+      { url: "https://tribune.com.pk/feed/sports", source: "Express Tribune" },
+      { url: "https://www.geo.tv/rss/1/4", source: "Geo Sports" },
+      { url: "https://www.dawn.com/feeds/sport", source: "Dawn Sport" },
+    ],
+    technology: [
+      { url: "https://tribune.com.pk/feed/tech", source: "Express Tribune Tech" },
+      { url: "https://www.dawn.com/feeds/tech", source: "Dawn Tech" },
+      { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" },
+    ],
+    crypto: [
+      { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
+    ],
+    science: [
+      { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" },
+    ],
+    health: [
+      { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
+    ],
+    entertainment: [
+      { url: "https://tribune.com.pk/feed/life-style", source: "Express Tribune" },
+      { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+    ],
   },
   default: {
-    general_us: { url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC News" },
-    general_gb: { url: "https://feeds.bbci.co.uk/news/uk/rss.xml", source: "BBC UK" },
-    general_in: { url: "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", source: "BBC India" },
-    general_ca: { url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC Canada" },
-    general_au: { url: "https://feeds.bbci.co.uk/news/world/australia/rss.xml", source: "BBC Australia" },
-    general: { url: "https://feeds.bbci.co.uk/news/rss.xml", source: "BBC News" },
-    business: { url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business" },
-    technology: { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" },
-    crypto: { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
-    science: { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" },
-    health: { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
-    sports: { url: "https://feeds.bbci.co.uk/sport/rss.xml", source: "BBC Sport" },
-    entertainment: { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+    general_us: [{ url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC News" }],
+    general_gb: [{ url: "https://feeds.bbci.co.uk/news/uk/rss.xml", source: "BBC UK" }],
+    general_in: [{ url: "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", source: "BBC India" }],
+    general_ca: [{ url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC Canada" }],
+    general_au: [{ url: "https://feeds.bbci.co.uk/news/world/australia/rss.xml", source: "BBC Australia" }],
+    general: [{ url: "https://feeds.bbci.co.uk/news/rss.xml", source: "BBC News" }],
+    business: [{ url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business" }],
+    technology: [{ url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" }],
+    crypto: [{ url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" }],
+    science: [{ url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" }],
+    health: [{ url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" }],
+    sports: [{ url: "https://feeds.bbci.co.uk/sport/rss.xml", source: "BBC Sport" }],
+    entertainment: [{ url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" }],
   },
 };
 
-// In-memory cache across warm serverless invocations (15 minutes)
 const MEMORY_CACHE = new Map();
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
@@ -136,48 +159,86 @@ function parseRssItems(xml = "", defaultSource = "News") {
   return items;
 }
 
-function resolveRssFeed(category, country, q) {
+function getGoogleNewsFeed(category, country, q) {
+  const cfg = COUNTRY_CONFIG[country] || COUNTRY_CONFIG.us;
+  const ceid = `${cfg.gl}:en`;
   if (q) {
-    const cfg = COUNTRY_CONFIG[country] || COUNTRY_CONFIG.us;
     return {
       url: `https://news.google.com/rss/search?q=${encodeURIComponent(
         q
-      )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${cfg.gl}:en`,
+      )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`,
       source: "Google News",
     };
   }
+  if (category === "general") {
+    return {
+      url: `https://news.google.com/rss?hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`,
+      source: "Google News",
+    };
+  }
+  const term = CATEGORY_TERMS[category] || category;
+  return {
+    url: `https://news.google.com/rss/search?q=${encodeURIComponent(
+      term
+    )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`,
+    source: "Google News",
+  };
+}
 
+function resolveRssCandidates(category, country, q) {
+  if (q) {
+    return [getGoogleNewsFeed(category, country, q)];
+  }
+
+  const list = [];
   if (country === "pk" && RSS_FEEDS.pk[category]) {
-    return RSS_FEEDS.pk[category];
+    list.push(...RSS_FEEDS.pk[category]);
+  } else if (category === "general" && RSS_FEEDS.default[`general_${country}`]) {
+    list.push(...RSS_FEEDS.default[`general_${country}`]);
+  } else if (RSS_FEEDS.default[category]) {
+    list.push(...RSS_FEEDS.default[category]);
+  } else {
+    list.push(...RSS_FEEDS.default.general);
   }
 
-  if (category === "general" && RSS_FEEDS.default[`general_${country}`]) {
-    return RSS_FEEDS.default[`general_${country}`];
-  }
-
-  return RSS_FEEDS.default[category] || RSS_FEEDS.default.general;
+  // Always keep Google News RSS as a guaranteed final safety net
+  list.push(getGoogleNewsFeed(category, country, ""));
+  return list;
 }
 
 async function fetchRssFallback({ category, country, q, page, pageSize }) {
-  const feed = resolveRssFeed(category, country, q);
-  const rssRes = await fetch(feed.url, {
-    headers: { "User-Agent": "DailyNewsHub/1.0" },
-  });
-  if (!rssRes.ok) {
-    throw new Error("Fallback RSS feed unavailable.");
+  const candidates = resolveRssCandidates(category, country, q);
+
+  for (const feed of candidates) {
+    try {
+      const rssRes = await fetch(feed.url, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          Accept: "application/rss+xml, application/xml, text/xml, */*",
+        },
+      });
+      if (!rssRes.ok) continue;
+
+      const xml = await rssRes.text();
+      const allItems = parseRssItems(xml, feed.source);
+      if (allItems.length === 0) continue;
+
+      const start = (page - 1) * pageSize;
+      const sliced = allItems.slice(start, start + pageSize);
+
+      return {
+        status: "ok",
+        totalResults: allItems.length,
+        articles: sliced,
+        sourceProvider: "rss",
+      };
+    } catch {
+      // Try next candidate feed
+    }
   }
 
-  const xml = await rssRes.text();
-  const allItems = parseRssItems(xml, feed.source);
-  const start = (page - 1) * pageSize;
-  const sliced = allItems.slice(start, start + pageSize);
-
-  return {
-    status: "ok",
-    totalResults: allItems.length,
-    articles: sliced,
-    sourceProvider: "rss",
-  };
+  throw new Error("Unable to load news from backup feeds.");
 }
 
 module.exports = async (req, res) => {
@@ -195,7 +256,7 @@ module.exports = async (req, res) => {
   const safeCountry = String(country || "us").toLowerCase();
   const safeCategory = String(category || "general").toLowerCase();
 
-  const cacheKey = `v2|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
+  const cacheKey = `v3|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
   const cached = MEMORY_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
