@@ -18,6 +18,35 @@ const CATEGORY_TERMS = {
   entertainment: "entertainment OR movies OR music",
 };
 
+// Image-rich official RSS feeds for fallback when NewsAPI is rate-limited
+const RSS_FEEDS = {
+  pk: {
+    general: { url: "https://www.dawn.com/feeds/home", source: "Dawn" },
+    business: { url: "https://www.dawn.com/feeds/business", source: "Dawn Business" },
+    sports: { url: "https://www.dawn.com/feeds/sport", source: "Dawn Sport" },
+    technology: { url: "https://www.dawn.com/feeds/tech", source: "Dawn Tech" },
+    crypto: { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
+    science: { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" },
+    health: { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
+    entertainment: { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+  },
+  default: {
+    general_us: { url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC News" },
+    general_gb: { url: "https://feeds.bbci.co.uk/news/uk/rss.xml", source: "BBC UK" },
+    general_in: { url: "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", source: "BBC India" },
+    general_ca: { url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", source: "BBC Canada" },
+    general_au: { url: "https://feeds.bbci.co.uk/news/world/australia/rss.xml", source: "BBC Australia" },
+    general: { url: "https://feeds.bbci.co.uk/news/rss.xml", source: "BBC News" },
+    business: { url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business" },
+    technology: { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" },
+    crypto: { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
+    science: { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", source: "BBC Science" },
+    health: { url: "https://feeds.bbci.co.uk/news/health/rss.xml", source: "BBC Health" },
+    sports: { url: "https://feeds.bbci.co.uk/sport/rss.xml", source: "BBC Sport" },
+    entertainment: { url: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml", source: "BBC Entertainment" },
+  },
+};
+
 // In-memory cache across warm serverless invocations (15 minutes)
 const MEMORY_CACHE = new Map();
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -43,7 +72,31 @@ function extractTag(block, tag) {
   return match ? match[1].trim() : "";
 }
 
-function parseGoogleNewsRss(xml = "") {
+function extractImageFromItem(rawItem, rawDescHtml) {
+  const patterns = [
+    /<media:content[^>]+url=["']([^"']+)["']/i,
+    /<media:thumbnail[^>]+url=["']([^"']+)["']/i,
+    /<enclosure[^>]+url=["']([^"']+)["'][^>]*type=["']image\//i,
+    /<enclosure[^>]+type=["']image\/[^"']*["'][^>]*url=["']([^"']+)["']/i,
+  ];
+
+  for (const p of patterns) {
+    const m = rawItem.match(p);
+    if (m && m[1]) {
+      return m[1].replace("/ace/standard/240/", "/ace/standard/976/");
+    }
+  }
+
+  const decodedDesc = decodeHtmlEntities(rawDescHtml);
+  const imgMatch = decodedDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (imgMatch && imgMatch[1]) {
+    return imgMatch[1];
+  }
+
+  return null;
+}
+
+function parseRssItems(xml = "", defaultSource = "News") {
   const items = [];
   const itemMatches = xml.match(/<item>([\s\S]*?)<\/item>/gi) || [];
 
@@ -51,14 +104,13 @@ function parseGoogleNewsRss(xml = "") {
     const rawTitle = stripTags(extractTag(rawItem, "title"));
     const link = stripTags(extractTag(rawItem, "link"));
     const pubDate = stripTags(extractTag(rawItem, "pubDate"));
-    const rawSource = stripTags(extractTag(rawItem, "source")) || "Google News";
-    const rawDesc = stripTags(extractTag(rawItem, "description"));
-    const mediaMatch = rawItem.match(/<media:content[^>]+url=["']([^"']+)["']/i);
-    const urlToImage = mediaMatch ? mediaMatch[1] : null;
+    const rawSource = stripTags(extractTag(rawItem, "source")) || defaultSource;
+    const rawDescHtml = extractTag(rawItem, "description");
+    const rawDesc = stripTags(rawDescHtml);
+    const urlToImage = extractImageFromItem(rawItem, rawDescHtml);
 
     if (!rawTitle || !link) continue;
 
-    // Google News titles often end with " - Source Name"
     const suffix = ` - ${rawSource}`;
     const cleanTitle = rawTitle.endsWith(suffix)
       ? rawTitle.slice(0, -suffix.length).trim()
@@ -84,25 +136,31 @@ function parseGoogleNewsRss(xml = "") {
   return items;
 }
 
-async function fetchGoogleNewsFallback({ category, country, q, page, pageSize }) {
-  const cfg = COUNTRY_CONFIG[country] || COUNTRY_CONFIG.us;
-  const ceid = `${cfg.gl}:en`;
-  let rssUrl;
-
+function resolveRssFeed(category, country, q) {
   if (q) {
-    rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
-      q
-    )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`;
-  } else if (category === "general") {
-    rssUrl = `https://news.google.com/rss?hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`;
-  } else {
-    const queryTerm = CATEGORY_TERMS[category] || category;
-    rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
-      queryTerm
-    )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${ceid}`;
+    const cfg = COUNTRY_CONFIG[country] || COUNTRY_CONFIG.us;
+    return {
+      url: `https://news.google.com/rss/search?q=${encodeURIComponent(
+        q
+      )}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${cfg.gl}:en`,
+      source: "Google News",
+    };
   }
 
-  const rssRes = await fetch(rssUrl, {
+  if (country === "pk" && RSS_FEEDS.pk[category]) {
+    return RSS_FEEDS.pk[category];
+  }
+
+  if (category === "general" && RSS_FEEDS.default[`general_${country}`]) {
+    return RSS_FEEDS.default[`general_${country}`];
+  }
+
+  return RSS_FEEDS.default[category] || RSS_FEEDS.default.general;
+}
+
+async function fetchRssFallback({ category, country, q, page, pageSize }) {
+  const feed = resolveRssFeed(category, country, q);
+  const rssRes = await fetch(feed.url, {
     headers: { "User-Agent": "DailyNewsHub/1.0" },
   });
   if (!rssRes.ok) {
@@ -110,7 +168,7 @@ async function fetchGoogleNewsFallback({ category, country, q, page, pageSize })
   }
 
   const xml = await rssRes.text();
-  const allItems = parseGoogleNewsRss(xml);
+  const allItems = parseRssItems(xml, feed.source);
   const start = (page - 1) * pageSize;
   const sliced = allItems.slice(start, start + pageSize);
 
@@ -137,7 +195,7 @@ module.exports = async (req, res) => {
   const safeCountry = String(country || "us").toLowerCase();
   const safeCategory = String(category || "general").toLowerCase();
 
-  const cacheKey = `${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
+  const cacheKey = `v2|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
   const cached = MEMORY_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
@@ -167,7 +225,6 @@ module.exports = async (req, res) => {
           safeCategory
         )}&page=${safePage}&pageSize=${safePageSize}&apiKey=${apiKey}`;
       } else {
-        // Single targeted request for non-US countries (saves quota)
         const countryName = COUNTRY_CONFIG[safeCountry]?.name || safeCountry;
         const catQuery = CATEGORY_TERMS[safeCategory] || safeCategory;
         url = `https://newsapi.org/v2/everything?q=${encodeURIComponent(
@@ -191,10 +248,9 @@ module.exports = async (req, res) => {
     }
   }
 
-  // Automatic fallback to unlimited Google News RSS when NewsAPI hits rate limit or returns empty
   if (!data) {
     try {
-      data = await fetchGoogleNewsFallback({
+      data = await fetchRssFallback({
         category: safeCategory,
         country: safeCountry,
         q: trimmedQuery,
