@@ -107,14 +107,16 @@ function extractImageFromItem(rawItem, rawDescHtml) {
   for (const p of patterns) {
     const m = rawItem.match(p);
     if (m && m[1]) {
-      return m[1].replace("/ace/standard/240/", "/ace/standard/976/");
+      return m[1]
+        .replace(/^http:\/\//i, "https://")
+        .replace("/ace/standard/240/", "/ace/standard/976/");
     }
   }
 
   const decodedDesc = decodeHtmlEntities(rawDescHtml);
   const imgMatch = decodedDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
   if (imgMatch && imgMatch[1]) {
-    return imgMatch[1];
+    return imgMatch[1].replace(/^http:\/\//i, "https://");
   }
 
   return null;
@@ -248,7 +250,76 @@ async function enrichMissingImages(articles = []) {
   return articles;
 }
 
+const SEARCH_RICH_FEEDS = [
+  { url: "https://feeds.bbci.co.uk/sport/football/rss.xml", source: "BBC Football" },
+  { url: "https://www.espncricinfo.com/rss/content/story/feeds/0.xml", source: "ESPNcricinfo" },
+  { url: "https://feeds.bbci.co.uk/sport/rss.xml", source: "BBC Sport" },
+  { url: "https://feeds.bbci.co.uk/news/rss.xml", source: "BBC News" },
+  { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", source: "BBC Tech" },
+  { url: "https://feeds.bbci.co.uk/news/business/rss.xml", source: "BBC Business" },
+  { url: "https://www.coindesk.com/arc/outboundfeeds/rss/", source: "CoinDesk" },
+  { url: "https://www.geo.tv/rss/1/1", source: "Geo News" },
+];
+
+async function searchRichRssFeeds(q, page, pageSize) {
+  const terms = String(q || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length > 1);
+  if (terms.length === 0) return null;
+
+  const results = await Promise.allSettled(
+    SEARCH_RICH_FEEDS.map(async (feed) => {
+      const res = await fetch(feed.url, {
+        signal: AbortSignal.timeout(3500),
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        },
+      });
+      if (!res.ok) return [];
+      const xml = await res.text();
+      return parseRssItems(xml, feed.source);
+    })
+  );
+
+  const seen = new Set();
+  const matched = [];
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    for (const item of r.value) {
+      if (seen.has(item.url)) continue;
+      const haystack = `${item.title} ${item.description}`.toLowerCase();
+      if (terms.every((t) => haystack.includes(t))) {
+        seen.add(item.url);
+        matched.push(item);
+      }
+    }
+  }
+
+  if (matched.length === 0) return null;
+  matched.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+  const start = (page - 1) * pageSize;
+  const sliced = matched.slice(start, start + pageSize);
+  await enrichMissingImages(sliced);
+
+  return {
+    status: "ok",
+    totalResults: matched.length,
+    articles: sliced,
+    sourceProvider: "rss-search",
+  };
+}
+
 async function fetchRssFallback({ category, country, q, page, pageSize }) {
+  if (q) {
+    const richResult = await searchRichRssFeeds(q, page, pageSize);
+    if (richResult && richResult.articles.length > 0) {
+      return richResult;
+    }
+  }
+
   const candidates = resolveRssCandidates(category, country, q);
 
   for (const feed of candidates) {
@@ -299,7 +370,7 @@ module.exports = async (req, res) => {
   const safeCountry = String(country || "us").toLowerCase();
   const safeCategory = String(category || "general").toLowerCase();
 
-  const cacheKey = `v5|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
+  const cacheKey = `v6|${safeCategory}|${safeCountry}|${trimmedQuery}|${safePage}|${safePageSize}`;
   const cached = MEMORY_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
